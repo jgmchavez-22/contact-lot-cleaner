@@ -1,0 +1,83 @@
+import unittest
+import pandas as pd
+import contact_lot_cleaner as clc
+
+
+class TestContactLotCleaner(unittest.TestCase):
+    def test_split_name(self):
+        self.assertEqual(clc.split_name("John Doe"), ("John", "Doe"))
+        self.assertEqual(clc.split_name("Jan Gabriel Chavez"), ("Jan", "Gabriel Chavez"))
+        self.assertEqual(clc.split_name("Cher"), ("Cher", ""))
+        self.assertEqual(clc.split_name(""), ("", ""))
+        self.assertEqual(clc.split_name("   "), ("", ""))
+
+    def test_digits_only(self):
+        self.assertEqual(clc.digits_only("+1 (555) 123-4567"), "15551234567")
+        self.assertEqual(clc.digits_only("+63 915 915 0901"), "639159150901")
+        self.assertEqual(clc.digits_only(""), "")
+        self.assertEqual(clc.digits_only("   "), "")
+
+    def test_canonical_country(self):
+        self.assertEqual(clc.canonical_country("USA"), "United States")
+        self.assertEqual(clc.canonical_country("US"), "United States")
+        self.assertEqual(clc.canonical_country("u.s.a."), "United States")
+        self.assertEqual(clc.canonical_country("UK"), "United Kingdom")
+        self.assertEqual(clc.canonical_country("philippines"), "Philippines")
+        self.assertIsNone(clc.canonical_country(""))
+
+    def test_region_for_country(self):
+        self.assertEqual(clc.region_for_country("Philippines"), "SEA")
+        self.assertEqual(clc.region_for_country("United States"), "NA")
+        self.assertEqual(clc.region_for_country("Australia"), "ANZ")
+        self.assertEqual(clc.region_for_country("Germany"), "DACH")
+        self.assertEqual(clc.region_for_country("United Kingdom"), "UKI")
+        self.assertEqual(clc.region_for_country("NonexistentLand"), "")
+
+    def test_title_is_excluded(self):
+        excluded = ["intern", "student", "assistant", "retired"]
+        self.assertTrue(clc.title_is_excluded("Marketing Intern", excluded))
+        self.assertTrue(clc.title_is_excluded("Graduate Student", excluded))
+        self.assertTrue(clc.title_is_excluded("Executive Assistant", excluded))
+        self.assertFalse(clc.title_is_excluded("Chief Executive Officer", excluded))
+        self.assertFalse(clc.title_is_excluded("Database Administrator", excluded))
+        self.assertFalse(clc.title_is_excluded("", excluded))
+        self.assertFalse(clc.title_is_excluded(None, excluded))
+
+    def test_clean_pipeline_end_to_end(self):
+        data = {
+            "Full Name": ["Jane Doe", "Bob Intern"],
+            "Company": ["Acme Corp", "Beta LLC"],
+            "Country": ["United States", "United States"],
+            "Phone": ["+1 (212) 555-0199", "+1-202-555-0143"],
+            "Job Title": ["VP of Operations", "Summer Intern"],
+            "Email": ["jane@acme.com", "bob@beta.com"],
+        }
+        df = pd.DataFrame(data)
+        cleaned_df = clc.clean(df, target_countries=["United States"], excluded_titles=["intern", "student"])
+
+        # Check total rows
+        self.assertEqual(len(cleaned_df), 2)
+
+        # Retrieve row for Jane Doe
+        jane_rows = cleaned_df[cleaned_df["Full Name"] == "Jane Doe"]
+        self.assertEqual(len(jane_rows), 1)
+        jane = jane_rows.iloc[0]
+        self.assertEqual(jane["Upload"], "Yes")
+        self.assertEqual(jane["Result Code"], "New")
+        self.assertEqual(jane["First Name"], "Jane")
+        self.assertEqual(jane["Last Name"], "Doe")
+        self.assertEqual(jane["Region"], "NA")
+        self.assertEqual(jane["Phone"], "12125550199")
+
+        # Retrieve row for Bob Intern (disqualified lead)
+        bob_rows = cleaned_df[cleaned_df["Full Name"] == "Bob Intern"]
+        self.assertEqual(len(bob_rows), 1)
+        bob = bob_rows.iloc[0]
+        self.assertEqual(bob["Upload"], "Yes")
+        self.assertEqual(bob["Result Code"], "DNC - Not Target Job Title")
+        self.assertEqual(bob["First Name"], "Bob")
+        self.assertEqual(bob["Last Name"], "Intern")
+
+
+if __name__ == "__main__":
+    unittest.main()
