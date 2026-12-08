@@ -296,11 +296,14 @@ function findCol(cols, ...kws){
   for(const kw of kws){ for(const [c,n] of lc){ if(n.includes(kw)) return c; } }
   return null;
 }
-const PHONE_EXCLUDES = ["email","employee","headcount","staff","count","size","revenue","turnover","id","#"];
+const PHONE_EXCLUDES = ["email","employee","headcount","staff","size","revenue","turnover"];
+// Matched at a word start so "Account Phone" (count) and "Mobile (Valid)" (id) stay phone columns,
+// while "Contact Name", "Contact Title" and "Contact ID" do not become phone numbers.
+const PHONE_EXCLUDE_WORDS = /(^|[^a-z0-9])(count|name|title)|(^|[^a-z0-9])id([^a-z0-9]|$)/;
 function detectPhoneCols(cols){
   return cols.filter(c=>{
     const n=norm(c);
-    return PHONE_HINTS.some(h=>n.includes(h)) && !PHONE_EXCLUDES.some(ex=>n.includes(ex));
+    return PHONE_HINTS.some(h=>n.includes(h)) && !PHONE_EXCLUDES.some(ex=>n.includes(ex)) && !PHONE_EXCLUDE_WORDS.test(n);
   });
 }
 function splitName(full){
