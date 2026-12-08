@@ -113,5 +113,8 @@ class TestContactLotCleaner(unittest.TestCase):
         self.assertEqual(row["Phone 2"], "16462074500")
         self.assertEqual(row["Phone3"], "")
 
+    def test_mozambique_region(self):
+        self.assertEqual(clc.region_for_country("Mozambique"), "Africa")
+
 if __name__ == "__main__":
     unittest.main()

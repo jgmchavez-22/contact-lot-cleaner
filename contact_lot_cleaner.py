@@ -68,7 +68,7 @@ COUNTRY_REGION = {
     "Lithuania": "FSE", "Luxembourg": "BAN", "Macedonia": "FSE", "Madagascar": "Africa",
     "Malawi": "Africa", "Malaysia": "SEA", "Maldives": "South Asia", "Mali": "Africa",
     "Mauritius": "Africa", "Mexico": "SA", "Mongolia": "East Asia", "Morocco": "Africa",
-    "Mozambique": "Morocco", "Myanmar": "South Asia", "Namibia": "Africa",
+    "Mozambique": "Africa", "Myanmar": "South Asia", "Namibia": "Africa",
     "Netherlands": "BAN", "New Zealand": "ANZ", "Nigeria": "Africa", "Norway": "BAN",
     "Oman": "MEA", "Pakistan": "West Asia", "Palestine": "MEA", "Philippines": "SEA",
     "Poland": "FSE", "Portugal": "FSE", "Qatar": "MEA", "Réunion": "Africa",
