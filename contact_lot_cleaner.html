@@ -331,6 +331,18 @@ function fixSciNotation(s){
   }
   return s;
 }
+// SheetJS renders integers of 12+ digits in "General" format as e.g. "6.39159E+11", which keeps only
+// 6 significant digits — fixSciNotation cannot recover the rest. The cell still holds the exact value,
+// so use it as the display text for those cells before the sheet is converted to rows.
+function keepFullIntegers(wb){
+  wb.SheetNames.forEach(name=>{
+    const ws=wb.Sheets[name];
+    for(const addr in ws){
+      const cell=ws[addr];
+      if(addr[0]!=="!" && cell && cell.t==="n" && Number.isSafeInteger(cell.v) && /e/i.test(String(cell.w||""))) cell.w=String(cell.v);
+    }
+  });
+}
 function numberMatchesDialCode(rawNum){
   // Returns the matching {dc, iso2s} entry or null. Strips non-digits + leading zeros for matching only.
   if(!rawNum) return null;
@@ -555,6 +567,7 @@ function readFile(file){
     try{
       const data=new Uint8Array(e.target.result);
       const wb=XLSX.read(data,{type:"array"});
+      keepFullIntegers(wb);
       // use the first sheet that actually has rows
       let json=[], usedSheet="";
       for(const name of wb.SheetNames){
