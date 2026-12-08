@@ -470,7 +470,8 @@ def title_is_excluded(title, excluded):
     if is_blank(title) or not excluded:
         return False
     t = norm(title)
-    return any(ex in t for ex in excluded)
+    # Whole words/phrases only, so "intern" does not match "International" or "Internal Audit".
+    return any(re.search(r"(?<!\w)" + re.escape(ex) + r"(?!\w)", t) for ex in excluded)
 
 
 # ----------------------------------------------------------------------------

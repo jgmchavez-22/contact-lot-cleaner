@@ -116,5 +116,13 @@ class TestContactLotCleaner(unittest.TestCase):
     def test_mozambique_region(self):
         self.assertEqual(clc.region_for_country("Mozambique"), "Africa")
 
+    def test_title_keywords_match_whole_words(self):
+        excluded = ["intern", "vice president"]
+        self.assertFalse(clc.title_is_excluded("International Sales Director", excluded))
+        self.assertFalse(clc.title_is_excluded("Head of Internal Audit", excluded))
+        self.assertTrue(clc.title_is_excluded("Intern - Marketing", excluded))
+        self.assertTrue(clc.title_is_excluded("Senior Vice President, Sales", excluded))
+        self.assertFalse(clc.title_is_excluded("Vice-Presidential Aide", excluded))
+
 if __name__ == "__main__":
     unittest.main()

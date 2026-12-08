@@ -127,7 +127,7 @@
 
     <div class="card">
       <h2>3 · Excluded job titles</h2>
-      <p class="hint">One title/keyword per line. A Job Title containing any of these is tagged <em>DNC – Not Target Job Title</em> (case-insensitive).</p>
+      <p class="hint">One title/keyword per line. A Job Title containing any of these as a whole word or phrase is tagged <em>DNC – Not Target Job Title</em> (case-insensitive).</p>
       <label>Paste list (or load a .txt)</label>
       <textarea id="excluded" placeholder="intern&#10;student&#10;assistant&#10;retired"></textarea>
       <div class="row2" style="margin-top:8px">
@@ -316,7 +316,8 @@ function splitName(full){
 function titleExcluded(title, list){
   if(isBlank(title)||!list.length) return false;
   const t=norm(title);
-  return list.some(ex=>t.includes(ex));
+  // Whole words/phrases only, so "intern" does not match "International" or "Internal Audit".
+  return list.some(ex=>new RegExp("(^|[^\\p{L}\\p{N}_])"+ex.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"(?=$|[^\\p{L}\\p{N}_])","u").test(t));
 }
 const get = (row,col)=> (col==null||isBlank(row[col]))?"":String(row[col]).trim();
 
