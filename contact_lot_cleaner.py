@@ -488,8 +488,11 @@ def load_excluded_titles(path):
 
 
 def read_any(path):
-    if path.lower().endswith((".xlsx", ".xls", ".xlsm")):
-        return pd.read_excel(path, dtype=str)
+    if path.lower().endswith(".xls"):
+        # Legacy .xls needs its own reader; calamine is pandas' supported engine for it.
+        return pd.read_excel(path, dtype=str, engine="calamine")
+    if path.lower().endswith((".xlsx", ".xlsm")):
+        return pd.read_excel(path, dtype=str, engine="openpyxl")
     return pd.read_csv(path, dtype=str)
 
 
