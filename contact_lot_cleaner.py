@@ -68,7 +68,7 @@ COUNTRY_REGION = {
     "Lithuania": "FSE", "Luxembourg": "BAN", "Macedonia": "FSE", "Madagascar": "Africa",
     "Malawi": "Africa", "Malaysia": "SEA", "Maldives": "South Asia", "Mali": "Africa",
     "Mauritius": "Africa", "Mexico": "SA", "Mongolia": "East Asia", "Morocco": "Africa",
-    "Mozambique": "Morocco", "Myanmar": "South Asia", "Namibia": "Africa",
+    "Mozambique": "Africa", "Myanmar": "South Asia", "Namibia": "Africa",
     "Netherlands": "BAN", "New Zealand": "ANZ", "Nigeria": "Africa", "Norway": "BAN",
     "Oman": "MEA", "Pakistan": "West Asia", "Palestine": "MEA", "Philippines": "SEA",
     "Poland": "FSE", "Portugal": "FSE", "Qatar": "MEA", "Réunion": "Africa",
@@ -232,6 +232,18 @@ def region_for_country(raw):
     return ""
 
 
+NON_PERSON_NAME_HINTS = ("company", "account", "organi", "business")
+
+
+def find_person_name_col(columns):
+    """First column with "name" in its header that is not a company/account name."""
+    for c in columns:
+        n = norm(c)
+        if "name" in n and not any(h in n for h in NON_PERSON_NAME_HINTS):
+            return c
+    return None
+
+
 def find_col(columns, *keywords):
     """Find first column whose normalised name contains any keyword."""
     lc = {c: norm(c) for c in columns}
@@ -355,7 +367,14 @@ def clean(df, target_countries, excluded_titles):
     target_iso2.discard(None)
 
     cols = list(df.columns)
-    full_name_col = find_col(cols, "full name", "name")
+    full_name_col = find_col(cols, "full name")
+    first_col = last_col = None
+    if not full_name_col:
+        # No full-name column: use separate first/last columns, else any other person-name column.
+        first_col = find_col(cols, "first name", "firstname", "given name")
+        last_col = find_col(cols, "last name", "lastname", "surname", "family name")
+        if not (first_col or last_col):
+            full_name_col = find_person_name_col(cols)
     company_col = find_col(cols, "company")
     country_col = find_col(cols, "country")
     job_col = find_col(cols, "job title", "title", "designation")
@@ -368,7 +387,7 @@ def clean(df, target_countries, excluded_titles):
     industry_col = find_col(cols, "industry", "sector")
 
     # Any input column not mapped to a standard field is "extra" — keep it at the far right
-    consumed = {c for c in [full_name_col, company_col, country_col, job_col,
+    consumed = {c for c in [full_name_col, first_col, last_col, company_col, country_col, job_col,
                             linkedin_col, email_col, addl_email_col, size_col,
                             turnover_col, industry_col] if c} | set(phone_cols)
     extra_cols = [c for c in cols if c not in consumed and str(c).strip() != ""]
@@ -391,8 +410,12 @@ def clean(df, target_countries, excluded_titles):
         rec["Turnover"] = _get(row, turnover_col)
         rec["Industry"] = _get(row, industry_col)
 
-        # Step 2: split Full Name
-        first, last = split_name(rec["Full Name"])
+        # Step 2: split Full Name (or build it from separate first/last columns)
+        if first_col or last_col:
+            first, last = _get(row, first_col), _get(row, last_col)
+            rec["Full Name"] = " ".join(p for p in (first, last) if p)
+        else:
+            first, last = split_name(rec["Full Name"])
         rec["First Name"] = first
         rec["Last Name"] = last
 
@@ -470,7 +493,8 @@ def title_is_excluded(title, excluded):
     if is_blank(title) or not excluded:
         return False
     t = norm(title)
-    return any(ex in t for ex in excluded)
+    # Whole words/phrases only, so "intern" does not match "International" or "Internal Audit".
+    return any(re.search(r"(?<!\w)" + re.escape(ex) + r"(?!\w)", t) for ex in excluded)
 
 
 # ----------------------------------------------------------------------------
@@ -488,8 +512,11 @@ def load_excluded_titles(path):
 
 
 def read_any(path):
-    if path.lower().endswith((".xlsx", ".xls", ".xlsm")):
-        return pd.read_excel(path, dtype=str)
+    if path.lower().endswith(".xls"):
+        # Legacy .xls needs its own reader; calamine is pandas' supported engine for it.
+        return pd.read_excel(path, dtype=str, engine="calamine")
+    if path.lower().endswith((".xlsx", ".xlsm")):
+        return pd.read_excel(path, dtype=str, engine="openpyxl")
     return pd.read_csv(path, dtype=str)
 
 

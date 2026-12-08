@@ -43,7 +43,7 @@ Outbound sales operations and telephony campaigns require clean, standardized le
 The web application includes a real-time phone number audit and remediation dashboard:
 - **Audit Logging:** Every phone number removed or disqualified during cleaning is logged with the contact's name, company, stripped number string, and specific removal reason (e.g., non-target country, invalid format, duplicate number).
 - **Search & Filter:** Search instantly across contact name, company, or phone digits, and filter by disqualification reason.
-- **Granular Restoration:** One-click **Restore** button re-inserts a false-positive number back into the contact's open phone slots (`Phone`, `Phone 2`, `Phone3`).
+- **Granular Restoration:** One-click **Restore** button re-inserts a false-positive number back into the contact's open phone slots (`Phone`, `Phone 2`, `Phone3`). When all three are full it takes `Phone3`, and the number it replaces is listed as *Swapped out by restore* so it can be swapped back.
 - **Bulk Restoration:** One-click **Restore All Visible** button restores all filtered records simultaneously.
 - **Dynamic Re-export:** The preview table and downloadable Excel workbook update immediately upon restoration.
 
@@ -114,7 +114,7 @@ python -m unittest discover tests -v
 
 ## 🛠️ Tech Stack
 
-- **CLI Engine:** Python 3.9–3.14, [Pandas](https://pandas.pydata.org/), [OpenPyXL](https://openpyxl.readthedocs.io/), [Phonenumbers](https://github.com/daviddrysdale/python-phonenumbers)
+- **CLI Engine:** Python 3.9–3.14, [Pandas](https://pandas.pydata.org/), [OpenPyXL](https://openpyxl.readthedocs.io/), [python-calamine](https://github.com/dimastbk/python-calamine) (legacy `.xls`), [Phonenumbers](https://github.com/daviddrysdale/python-phonenumbers)
 - **Web Interface:** HTML5, CSS3, JavaScript (ES6+)
 - **Telephony Parsing:** Google's `libphonenumber`
 - **Spreadsheet Processing:** SheetJS (`xlsx.full.min.js`)

@@ -127,7 +127,7 @@
 
     <div class="card">
       <h2>3 · Excluded job titles</h2>
-      <p class="hint">One title/keyword per line. A Job Title containing any of these is tagged <em>DNC – Not Target Job Title</em> (case-insensitive).</p>
+      <p class="hint">One title/keyword per line. A Job Title containing any of these as a whole word or phrase is tagged <em>DNC – Not Target Job Title</em> (case-insensitive).</p>
       <label>Paste list (or load a .txt)</label>
       <textarea id="excluded" placeholder="intern&#10;student&#10;assistant&#10;retired"></textarea>
       <div class="row2" style="margin-top:8px">
@@ -183,7 +183,7 @@ const COUNTRY_REGION = {
  "Israel":"MEA","Italy":"FSE","Japan":"East Asia","Jordan":"MEA","Kenya":"Africa","Kuwait":"MEA","Lebanon":"MEA",
  "Lesotho":"Africa","Liberia":"Africa","Libya":"Africa","Lithuania":"FSE","Luxembourg":"BAN","Macedonia":"FSE",
  "Madagascar":"Africa","Malawi":"Africa","Malaysia":"SEA","Maldives":"South Asia","Mali":"Africa","Mauritius":"Africa",
- "Mexico":"SA","Mongolia":"East Asia","Morocco":"Africa","Mozambique":"Morocco","Myanmar":"South Asia",
+ "Mexico":"SA","Mongolia":"East Asia","Morocco":"Africa","Mozambique":"Africa","Myanmar":"South Asia",
  "Namibia":"Africa","Netherlands":"BAN","New Zealand":"ANZ","Nigeria":"Africa","Norway":"BAN","Oman":"MEA",
  "Pakistan":"West Asia","Palestine":"MEA","Philippines":"SEA","Poland":"FSE","Portugal":"FSE","Qatar":"MEA",
  "Réunion":"Africa","Romania":"FSE","Russia":"North Asia","Rwanda":"Africa","Saudi Arabia":"MEA","Senegal":"Africa",
@@ -242,35 +242,6 @@ const TAG_OUTSIDE = "Number outside specified country";
 const TAG_DNC_TITLE = "DNC - Not Target Job Title";
 const TAG_NO_NUMBER = "No Number";
 const PHONE_HINTS = ["phone","mobile","tel","contact","cell","direct","number","hq","fax"];
-// ISO2 → dial code (used for outside-country detection only — no number reformatting)
-const ISO2_TO_DIALCODE = {
- "AF":"93","AL":"355","DZ":"213","AD":"376","AO":"244","AG":"1268","AR":"54","AM":"374","AU":"61","AT":"43",
- "AZ":"994","BS":"1242","BH":"973","BD":"880","BB":"1246","BY":"375","BE":"32","BZ":"501","BJ":"229","BT":"975",
- "BO":"591","BA":"387","BW":"267","BR":"55","BN":"673","BG":"359","BF":"226","BI":"257","KH":"855","CM":"237",
- "CA":"1","CV":"238","CF":"236","TD":"235","CL":"56","CN":"86","CO":"57","KM":"269","CG":"242","CD":"243",
- "CR":"506","CI":"225","HR":"385","CU":"53","CY":"357","CZ":"420","DK":"45","DJ":"253","DM":"1767","DO":"1809",
- "EC":"593","EG":"20","SV":"503","GQ":"240","ER":"291","EE":"372","ET":"251","FJ":"679","FI":"358","FR":"33",
- "GA":"241","GM":"220","GE":"995","DE":"49","GH":"233","GR":"30","GD":"1473","GT":"502","GN":"224","GW":"245",
- "GY":"592","HT":"509","HN":"504","HK":"852","HU":"36","IS":"354","IN":"91","ID":"62","IR":"98","IQ":"964",
- "IE":"353","IL":"972","IT":"39","JM":"1876","JP":"81","JO":"962","KZ":"7","KE":"254","KP":"850","KR":"82",
- "KW":"965","KG":"996","LA":"856","LV":"371","LB":"961","LS":"266","LR":"231","LY":"218","LI":"423","LT":"370",
- "LU":"352","MO":"853","MK":"389","MG":"261","MW":"265","MY":"60","MV":"960","ML":"223","MT":"356","MR":"222",
- "MU":"230","MX":"52","MD":"373","MC":"377","MN":"976","ME":"382","MA":"212","MZ":"258","MM":"95","NA":"264",
- "NP":"977","NL":"31","NZ":"64","NI":"505","NE":"227","NG":"234","NO":"47","OM":"968","PK":"92","PS":"970",
- "PA":"507","PG":"675","PY":"595","PE":"51","PH":"63","PL":"48","PT":"351","QA":"974","RO":"40","RU":"7",
- "RW":"250","KN":"1869","LC":"1758","VC":"1784","SM":"378","ST":"239","SA":"966","SN":"221","RS":"381",
- "SC":"248","SL":"232","SG":"65","SK":"421","SI":"386","SB":"677","SO":"252","ZA":"27","SS":"211","ES":"34",
- "LK":"94","SD":"249","SR":"597","SZ":"268","SE":"46","CH":"41","SY":"963","TW":"886","TJ":"992","TZ":"255",
- "TH":"66","TL":"670","TG":"228","TO":"676","TT":"1868","TN":"216","TR":"90","TM":"993","UG":"256","UA":"380",
- "AE":"971","GB":"44","US":"1","UY":"598","UZ":"998","VU":"678","VE":"58","VN":"84","YE":"967","ZM":"260",
- "ZW":"263","IM":"44","JE":"44","GG":"44","TC":"1649","KY":"1345","VI":"1340","PR":"1787","GI":"350",
- "FO":"298","GL":"299","GU":"1671","AS":"1684","MP":"1670","MF":"590","GP":"590","MQ":"596","RE":"262",
- "YT":"262","PM":"508","NC":"687","PF":"689","AW":"297","CW":"599","SX":"1721","BQ":"599"
-};
-// Build reverse map: dialcode → [iso2, …], sorted longest-code-first for greedy prefix matching
-const _dcMap={};
-Object.entries(ISO2_TO_DIALCODE).forEach(([iso2,dc])=>{ (_dcMap[dc]=_dcMap[dc]||[]).push(iso2); });
-const DIALCODE_ENTRIES=Object.entries(_dcMap).sort((a,b)=>b[0].length-a[0].length);
 
 /* ============================ HELPERS ============================ */
 const norm = s => String(s==null?"":s).trim().replace(/\s+/g," ").toLowerCase();
@@ -296,6 +267,11 @@ function findCol(cols, ...kws){
   for(const kw of kws){ for(const [c,n] of lc){ if(n.includes(kw)) return c; } }
   return null;
 }
+// First column with "name" in its header that is not a company/account name.
+const NON_PERSON_NAME_HINTS=["company","account","organi","business"];
+function findPersonNameCol(cols){
+  return cols.find(c=>{ const n=norm(c); return n.includes("name") && !NON_PERSON_NAME_HINTS.some(h=>n.includes(h)); }) || null;
+}
 const PHONE_EXCLUDES = ["email","employee","headcount","staff","size","revenue","turnover"];
 // Matched at a word start so "Account Phone" (count) and "Mobile (Valid)" (id) stay phone columns,
 // while "Contact Name", "Contact Title" and "Contact ID" do not become phone numbers.
@@ -316,23 +292,44 @@ function splitName(full){
 function titleExcluded(title, list){
   if(isBlank(title)||!list.length) return false;
   const t=norm(title);
-  return list.some(ex=>t.includes(ex));
+  // Whole words/phrases only, so "intern" does not match "International" or "Internal Audit".
+  return list.some(ex=>new RegExp("(^|[^\\p{L}\\p{N}_])"+ex.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"(?=$|[^\\p{L}\\p{N}_])","u").test(t));
 }
 const get = (row,col)=> (col==null||isBlank(row[col]))?"":String(row[col]).trim();
 
-/* ============================ PHONE (prefix-based detection only, no reformatting) ============================ */
-// Excel stores phone numbers as floats → they arrive as scientific notation strings (e.g. "6.39159E+11").
-// Convert them back to their actual integer string so the real digits are preserved.
-function fixSciNotation(s){
-  s=String(s).trim();
-  if(/^-?\d+\.?\d*[eE][+\-]?\d+$/.test(s)){
-    const n=Number(s);
-    if(!isNaN(n) && isFinite(n)) return String(Math.round(Math.abs(n)));
+/* ============================ PHONE (normalised with libphonenumber-max.js, as in the CLI) ============================ */
+// A number already written as e.g. "6.39159E+11" (common in CSVs saved from Excel) has lost its
+// trailing digits in the file itself. It cannot be recovered, so it is never turned into a number.
+function isSciNotation(s){ return /^-?\d+(\.\d+)?[eE][+\-]?\d+$/.test(String(s).trim()); }
+// Same rules as the CLI's detect_number_iso2: a number without "+" is read in the row's country, then
+// each target country, and only then as an international number whose "+" was lost. Returns
+// {number, iso2}: digits with country code and the number's country, or the bare digits and null
+// when no reading is valid; null when there are no digits at all.
+function detectNumber(raw, rowIso2, targetIso2){
+  const s=String(raw).trim(), digits=s.replace(/\D/g,"");
+  if(!digits) return null;
+  const tries=s.includes("+") ? [] : [rowIso2, ...[...targetIso2].sort()].filter(Boolean).map(c=>[digits,c]);
+  tries.push(["+"+digits]);
+  for(const [text,country] of tries){
+    const pn=libphonenumber.parsePhoneNumberFromString(text,country);
+    if(pn && pn.isValid()) return {number:pn.number.slice(1), iso2:pn.country||null};
   }
-  return s;
+  return {number:digits, iso2:null};
+}
+// Rows are keyed by header, so a repeated header (two "Phone" columns) would overwrite the earlier
+// column's values. Rename repeats like pandas does in the CLI: "Phone", "Phone.1", … Blank headers
+// are left alone; those columns are not carried to the output.
+function uniqueHeaders(headers){
+  const all=new Set(headers), used=new Set();
+  return headers.map(h=>{
+    if(h==="" || !used.has(h)){ used.add(h); return h; }
+    let n=1, name;
+    do{ name=h+"."+(n++); }while(all.has(name)||used.has(name));
+    used.add(name); return name;
+  });
 }
 // SheetJS renders integers of 12+ digits in "General" format as e.g. "6.39159E+11", which keeps only
-// 6 significant digits — fixSciNotation cannot recover the rest. The cell still holds the exact value,
+// 6 significant digits, and the rest cannot be recovered from that text. The cell still holds the exact value,
 // so use it as the display text for those cells before the sheet is converted to rows.
 function keepFullIntegers(wb){
   wb.SheetNames.forEach(name=>{
@@ -343,26 +340,16 @@ function keepFullIntegers(wb){
     }
   });
 }
-function numberMatchesDialCode(rawNum){
-  // Returns the matching {dc, iso2s} entry or null. Strips non-digits + leading zeros for matching only.
-  if(!rawNum) return null;
-  const digits=String(rawNum).replace(/\D/g,"").replace(/^0+/,"");
-  if(!digits) return null;
-  for(const [dc,iso2s] of DIALCODE_ENTRIES){
-    if(digits.startsWith(dc)) return {dc,iso2s};
-  }
-  return null;
-}
-function isTargetPhone(rawNum, targetIso2Set){
-  const m=numberMatchesDialCode(rawNum);
-  if(!m) return false;
-  return m.iso2s.some(iso2=>targetIso2Set.has(iso2));
-}
-
 /* ============================ MAIN CLEAN ============================ */
 function cleanData(rows, cols, targetCountries, excluded){
   const targetIso2=[...new Set(targetCountries.map(countryToIso2).filter(Boolean))];
-  const fullNameCol=findCol(cols,"full name","name");
+  let fullNameCol=findCol(cols,"full name"), firstCol=null, lastCol=null;
+  if(!fullNameCol){
+    // No full-name column: use separate first/last columns, else any other person-name column.
+    firstCol=findCol(cols,"first name","firstname","given name");
+    lastCol=findCol(cols,"last name","lastname","surname","family name");
+    if(!firstCol && !lastCol) fullNameCol=findPersonNameCol(cols);
+  }
   const companyCol=findCol(cols,"company");
   const countryCol=findCol(cols,"country");
   const jobCol=findCol(cols,"job title","title","designation");
@@ -375,7 +362,7 @@ function cleanData(rows, cols, targetCountries, excluded){
   const industryCol=findCol(cols,"industry","sector");
 
   // Any input column not mapped to a standard field is "extra" — keep it at the far right
-  const consumed=new Set([fullNameCol,companyCol,countryCol,jobCol,linkedinCol,emailCol,addlEmailCol,sizeCol,turnoverCol,industryCol,...phoneCols].filter(Boolean));
+  const consumed=new Set([fullNameCol,firstCol,lastCol,companyCol,countryCol,jobCol,linkedinCol,emailCol,addlEmailCol,sizeCol,turnoverCol,industryCol,...phoneCols].filter(Boolean));
   const extraCols=cols.filter(c=>!consumed.has(c) && String(c).trim()!=="");
   const extraOut=extraCols.map(c=>FINAL_ORDER.includes(c)?c+" (original)":c);
 
@@ -395,49 +382,50 @@ function cleanData(rows, cols, targetCountries, excluded){
     rec["Employee Size"]=get(row,sizeCol);
     rec["Turnover"]=get(row,turnoverCol);
     rec["Industry"]=get(row,industryCol);
-    const [fn,ln]=splitName(rec["Full Name"]); rec["First Name"]=fn; rec["Last Name"]=ln;
+    if(firstCol||lastCol){
+      rec["First Name"]=get(row,firstCol); rec["Last Name"]=get(row,lastCol);
+      rec["Full Name"]=[rec["First Name"],rec["Last Name"]].filter(Boolean).join(" ");
+    } else { const [fn,ln]=splitName(rec["Full Name"]); rec["First Name"]=fn; rec["Last Name"]=ln; }
 
-    // Collect phone numbers as-is — zero formatting changes
-    const rawPhones=[];
+    // Steps 3 & 4, as in the CLI: normalise each number to digits with country code, keep up to 3 in the
+    // target countries, and log every number left out in the Deleted panel with the reason.
+    const rowIso2=countryToIso2(rec["Country"]);
+    const logDeleted=(number,reason)=>deletedPhones.push({rowIdx, name:rec["Full Name"]||"", company:rec["Company Name"]||"", number, reason});
+    const parsed=[];
     for(const col of phoneCols){
       const val=row[col];
       if(isBlank(val)) continue;
       for(const piece of String(val).split(/[;\/]|\bor\b/i)){
-        const t=fixSciNotation(piece.trim());
-        if(t && !rawPhones.includes(t)) rawPhones.push(t);
+        const t=piece.trim();
+        if(!t) continue;
+        if(isSciNotation(t)){ logDeleted(t,"Digits lost in source file"); continue; }
+        const p=detectNumber(t,rowIso2,targetIso2);
+        if(!p) continue;
+        if(parsed.some(q=>q.number===p.number)) logDeleted(p.number,"Duplicate number");
+        else parsed.push(p);
       }
     }
-    rec["Phone"]=rawPhones[0]||""; rec["Phone 2"]=rawPhones[1]||""; rec["Phone3"]=rawPhones[2]||"";
+    let kept=parsed, outside=null;
+    if(targetIso2.length){
+      kept=parsed.filter(p=>targetIso2.includes(p.iso2));
+      // No number in a target country: keep the first one and tag the contact as outside.
+      if(!kept.length && parsed.length){ outside=parsed[0]; kept=[outside]; }
+      parsed.filter(p=>!kept.includes(p)).forEach(p=>logDeleted(p.number, p.iso2?"Outside target country":"Invalid number"));
+    }
+    kept.slice(3).forEach(p=>logDeleted(p.number,"Exceeds 3-phone limit"));
+    rec["Phone"]=kept[0]?kept[0].number:""; rec["Phone 2"]=kept[1]?kept[1].number:""; rec["Phone3"]=kept[2]?kept[2].number:"";
     rec["__rowIdx"]=rowIdx;
-    rawPhones.slice(3).forEach(n=>{ deletedPhones.push({rowIdx, name:rec["Full Name"]||"", company:rec["Company Name"]||"", number:n, reason:"Exceeds 3-phone limit"}); });
-
-    // Outside detection: dial code prefix first, fall back to Country field
-    const hasPhone=rawPhones.length>0;
-    let isInside=false;
-    if(hasPhone && targetIso2.length){
-      const targetSet=new Set(targetIso2);
-      isInside=rawPhones.some(n=>isTargetPhone(n,targetSet));
-      if(!isInside){
-        const rowIso2=countryToIso2(rec["Country"]);
-        if(rowIso2 && targetSet.has(rowIso2)) isInside=true;
-      }
-      // For outside contacts: try to infer Country/Region from an unambiguous dial code
-      if(!isInside){
-        for(const num of rawPhones){
-          const m=numberMatchesDialCode(num);
-          if(m && m.iso2s.length===1){
-            const inferred=ISO2_TO_COUNTRY[m.iso2s[0]];
-            if(inferred){ rec["Country"]=inferred; rec["Region"]=regionForCountry(inferred); break; }
-          }
-        }
-      }
+    const hasPhone=kept.length>0;
+    // When the only number kept is outside the targets, take Country/Region from that number.
+    if(outside && outside.iso2 && ISO2_TO_COUNTRY[outside.iso2]){
+      rec["Country"]=ISO2_TO_COUNTRY[outside.iso2]; rec["Region"]=regionForCountry(rec["Country"]);
     }
 
     rec["Upload"]="Yes";
     let codes;
     if(titleExcluded(rec["Job Title"],excluded)) codes=[TAG_DNC_TITLE];
     else if(!hasPhone) codes=[TAG_NO_NUMBER];
-    else if(targetIso2.length && !isInside) codes=[TAG_OUTSIDE];
+    else if(outside) codes=[TAG_OUTSIDE];
     else codes=["New"];
     rec["Result Code"]=codes.join("; ");
 
@@ -588,7 +576,7 @@ function readFile(file){
         if(arr.length){ json=arr; usedSheet=name; break; }
       }
       if(!json.length){ $("fileRow").innerHTML='<span class="err">✗ The file has no data rows.</span>'; return; }
-      RAW_COLS=json[0].map(h=>String(h).trim());
+      RAW_COLS=uniqueHeaders(json[0].map(h=>String(h).trim()));
       RAW_ROWS=json.slice(1).map(arr=>{ const o={}; RAW_COLS.forEach((c,i)=>o[c]=arr[i]!=null?arr[i]:""); return o; });
       $("fileRow").innerHTML='<span class="tag">✓ '+escapeHtml(file.name)+'</span> — '+RAW_ROWS.length+' rows, '+RAW_COLS.length+' columns'+(wb.SheetNames.length>1?' (sheet "'+escapeHtml(usedSheet)+'")':'')+'.';
       $("run").disabled=false;
@@ -600,6 +588,7 @@ function readFile(file){
 
 $("run").addEventListener("click",()=>{
   if(!RAW_ROWS){ log("Load a file first.",true); return; }
+  if(typeof libphonenumber==="undefined"){ log("The phone-number engine isn't loaded. Make sure <b>libphonenumber-max.js</b> is in the same folder as this page, then reopen it.",true); return; }
   const targets=parseInputCountries();
   if(!targets.length){ log("Enter at least one target country or pick a region.",true); return; }
   const excluded=$("excluded").value.split(/\r?\n/).map(norm).filter(l=>l&&!l.startsWith("#"));

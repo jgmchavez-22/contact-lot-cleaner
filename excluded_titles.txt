@@ -1,4 +1,5 @@
-# One excluded title or keyword per line. Case-insensitive substring match.
+# One excluded title or keyword per line. Case-insensitive, whole words or phrases only
+# ("intern" matches "Marketing Intern" but not "International Sales").
 intern
 student
 assistant
