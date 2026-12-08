@@ -579,7 +579,7 @@ function readFile(file){
       RAW_ROWS=json.slice(1).map(arr=>{ const o={}; RAW_COLS.forEach((c,i)=>o[c]=arr[i]!=null?arr[i]:""); return o; });
       $("fileRow").innerHTML='<span class="tag">✓ '+escapeHtml(file.name)+'</span> — '+RAW_ROWS.length+' rows, '+RAW_COLS.length+' columns'+(wb.SheetNames.length>1?' (sheet "'+escapeHtml(usedSheet)+'")':'')+'.';
       $("run").disabled=false;
-      log("Detected columns: "+RAW_COLS.join(", "));
+      log("Detected columns: "+escapeHtml(RAW_COLS.join(", ")));
     }catch(err){ $("fileRow").innerHTML='<span class="err">✗ Could not parse the file: '+escapeHtml(err.message)+'</span>'; }
   };
   reader.readAsArrayBuffer(file);
