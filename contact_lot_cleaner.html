@@ -296,6 +296,11 @@ function findCol(cols, ...kws){
   for(const kw of kws){ for(const [c,n] of lc){ if(n.includes(kw)) return c; } }
   return null;
 }
+// First column with "name" in its header that is not a company/account name.
+const NON_PERSON_NAME_HINTS=["company","account","organi","business"];
+function findPersonNameCol(cols){
+  return cols.find(c=>{ const n=norm(c); return n.includes("name") && !NON_PERSON_NAME_HINTS.some(h=>n.includes(h)); }) || null;
+}
 const PHONE_EXCLUDES = ["email","employee","headcount","staff","size","revenue","turnover"];
 // Matched at a word start so "Account Phone" (count) and "Mobile (Valid)" (id) stay phone columns,
 // while "Contact Name", "Contact Title" and "Contact ID" do not become phone numbers.
@@ -363,7 +368,13 @@ function isTargetPhone(rawNum, targetIso2Set){
 /* ============================ MAIN CLEAN ============================ */
 function cleanData(rows, cols, targetCountries, excluded){
   const targetIso2=[...new Set(targetCountries.map(countryToIso2).filter(Boolean))];
-  const fullNameCol=findCol(cols,"full name","name");
+  let fullNameCol=findCol(cols,"full name"), firstCol=null, lastCol=null;
+  if(!fullNameCol){
+    // No full-name column: use separate first/last columns, else any other person-name column.
+    firstCol=findCol(cols,"first name","firstname","given name");
+    lastCol=findCol(cols,"last name","lastname","surname","family name");
+    if(!firstCol && !lastCol) fullNameCol=findPersonNameCol(cols);
+  }
   const companyCol=findCol(cols,"company");
   const countryCol=findCol(cols,"country");
   const jobCol=findCol(cols,"job title","title","designation");
@@ -376,7 +387,7 @@ function cleanData(rows, cols, targetCountries, excluded){
   const industryCol=findCol(cols,"industry","sector");
 
   // Any input column not mapped to a standard field is "extra" — keep it at the far right
-  const consumed=new Set([fullNameCol,companyCol,countryCol,jobCol,linkedinCol,emailCol,addlEmailCol,sizeCol,turnoverCol,industryCol,...phoneCols].filter(Boolean));
+  const consumed=new Set([fullNameCol,firstCol,lastCol,companyCol,countryCol,jobCol,linkedinCol,emailCol,addlEmailCol,sizeCol,turnoverCol,industryCol,...phoneCols].filter(Boolean));
   const extraCols=cols.filter(c=>!consumed.has(c) && String(c).trim()!=="");
   const extraOut=extraCols.map(c=>FINAL_ORDER.includes(c)?c+" (original)":c);
 
@@ -396,7 +407,10 @@ function cleanData(rows, cols, targetCountries, excluded){
     rec["Employee Size"]=get(row,sizeCol);
     rec["Turnover"]=get(row,turnoverCol);
     rec["Industry"]=get(row,industryCol);
-    const [fn,ln]=splitName(rec["Full Name"]); rec["First Name"]=fn; rec["Last Name"]=ln;
+    if(firstCol||lastCol){
+      rec["First Name"]=get(row,firstCol); rec["Last Name"]=get(row,lastCol);
+      rec["Full Name"]=[rec["First Name"],rec["Last Name"]].filter(Boolean).join(" ");
+    } else { const [fn,ln]=splitName(rec["Full Name"]); rec["First Name"]=fn; rec["Last Name"]=ln; }
 
     // Collect phone numbers as-is — zero formatting changes
     const rawPhones=[];

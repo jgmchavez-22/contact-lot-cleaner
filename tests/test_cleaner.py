@@ -124,5 +124,19 @@ class TestContactLotCleaner(unittest.TestCase):
         self.assertTrue(clc.title_is_excluded("Senior Vice President, Sales", excluded))
         self.assertFalse(clc.title_is_excluded("Vice-Presidential Aide", excluded))
 
+    def test_full_name_built_from_first_and_last_columns(self):
+        df = pd.DataFrame({"First Name": ["Mary Ann"], "Last Name": ["Smith"], "Company Name": ["Acme"]})
+        out = clc.clean(df, [], [])
+        row = out.iloc[0]
+        self.assertEqual((row["Full Name"], row["First Name"], row["Last Name"]), ("Mary Ann Smith", "Mary Ann", "Smith"))
+        self.assertEqual(row["Company Name"], "Acme")
+        self.assertNotIn("First Name (original)", out.columns)
+        self.assertNotIn("Last Name (original)", out.columns)
+
+    def test_company_name_is_not_used_as_full_name(self):
+        df = pd.DataFrame({"Company Name": ["Acme"], "Name": ["Jane Doe"]})
+        row = clc.clean(df, [], []).iloc[0]
+        self.assertEqual((row["Full Name"], row["Company Name"]), ("Jane Doe", "Acme"))
+
 if __name__ == "__main__":
     unittest.main()
