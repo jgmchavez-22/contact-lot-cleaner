@@ -460,6 +460,19 @@ function cleanData(rows, cols, targetCountries, excluded){
   return {rows: out, columns: FINAL_ORDER.concat(extraOut), deletedPhones};
 }
 
+// Put a deleted number back on its contact row. Uses the first empty phone slot; when all 3 are full
+// (always the case for "Exceeds 3-phone limit"), it takes Phone3 and the number it replaces is
+// returned as a new deleted entry so it can be swapped back. Returns null when nothing was swapped out.
+const TAG_SWAPPED = "Swapped out by restore";
+function restorePhone(row, entry){
+  for(const slot of ["Phone","Phone 2","Phone3"]){
+    if(!row[slot]){ row[slot]=entry.number; return null; }
+  }
+  const swapped={rowIdx:row["__rowIdx"], name:row["Full Name"]||"", company:row["Company Name"]||"", number:row["Phone3"], reason:TAG_SWAPPED};
+  row["Phone3"]=entry.number;
+  return swapped;
+}
+
 /* ============================ UI ============================ */
 let RAW_ROWS=null, RAW_COLS=null, CLEANED=null, CLEANED_COLS=null, DELETED_PHONES=[], FILE_BASE="contact_lot";
 const $=id=>document.getElementById(id);
@@ -631,10 +644,13 @@ function renderDeletedPhones(list){
   section.style.display="block";
 
   // Build reason filter options
-  const reasons=[...new Set(list.map(d=>d.reason))];
   const rf=$("delReasonFilter");
   rf.innerHTML='<option value="">All reasons</option>';
-  reasons.forEach(r=>{ const o=document.createElement("option"); o.value=r; o.textContent=r; rf.appendChild(o); });
+  function addReasonOption(r){
+    if([...rf.options].some(o=>o.value===r)) return;
+    const o=document.createElement("option"); o.value=r; o.textContent=r; rf.appendChild(o);
+  }
+  list.forEach(d=>addReasonOption(d.reason));
 
   function applyFilters(){
     const q=norm($("delSearch").value);
@@ -651,8 +667,10 @@ function renderDeletedPhones(list){
     const visible=applyFilters();
     const notRestored=visible.filter(d=>!d.__restored);
     $("restoreAllBtn").disabled=notRestored.length===0;
+    const removed=list.filter(d=>d.reason!==TAG_SWAPPED).length, swappedOut=list.length-removed;
     $("delCount").textContent=
-      list.length+" number"+(list.length===1?"":"s")+" were removed during cleaning. "+
+      removed+" number"+(removed===1?"":"s")+" were removed during cleaning. "+
+      (swappedOut?swappedOut+" swapped out by restore. ":"")+
       list.filter(d=>d.__restored).length+" restored.";
 
     let h='<thead><tr><th>#</th><th>Contact Name</th><th>Company</th><th>Removed Number</th><th>Reason</th><th>Status</th><th>Action</th></tr></thead><tbody>';
@@ -694,10 +712,8 @@ function renderDeletedPhones(list){
     // find the matching row in CLEANED by rowIdx
     const row=CLEANED.find(r=>r["__rowIdx"]===d.rowIdx);
     if(row){
-      if(!row["Phone"]) row["Phone"]=d.number;
-      else if(!row["Phone 2"]) row["Phone 2"]=d.number;
-      else if(!row["Phone3"]) row["Phone3"]=d.number;
-      else { alert("All 3 phone slots for this contact are already filled."); return; }
+      const swapped=restorePhone(row,d);
+      if(swapped){ list.push(swapped); addReasonOption(swapped.reason); }
     }
     d.__restored=true;
     if(rerender){
