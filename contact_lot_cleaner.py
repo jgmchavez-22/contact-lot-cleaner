@@ -316,21 +316,26 @@ def detect_number_iso2(raw, row_country_iso2, target_iso2):
     return digits, None
 
 
+def split_numbers(raw_numbers):
+    """Yield each non-empty number from cells that may hold several ("a; b", "a / b", "a or b")."""
+    for raw in raw_numbers:
+        if is_blank(raw):
+            continue
+        for piece in re.split(r"[;/]| or ", str(raw)):
+            if piece.strip():
+                yield piece
+
+
 def clean_row_phones(raw_numbers, row_country, target_iso2):
     """Return (list_of_up_to_3_cleaned_numbers, outside_flag, outside_iso2)."""
     row_iso2 = country_to_iso2(row_country)
     parsed = []
     seen = set()
-    for raw in raw_numbers:
-        if is_blank(raw):
-            continue
-        for piece in re.split(r"[;/]| or ", str(raw)):
-            if not piece.strip():
-                continue
-            cleaned, iso2 = detect_number_iso2(piece, row_iso2, target_iso2)
-            if cleaned and cleaned not in seen:
-                seen.add(cleaned)
-                parsed.append((cleaned, iso2))
+    for piece in split_numbers(raw_numbers):
+        cleaned, iso2 = detect_number_iso2(piece, row_iso2, target_iso2)
+        if cleaned and cleaned not in seen:
+            seen.add(cleaned)
+            parsed.append((cleaned, iso2))
 
     if not parsed:
         return [], False, None
@@ -397,7 +402,12 @@ def clean(df, target_countries, excluded_titles):
         if target_iso2:
             kept, outside_flag, outside_iso2 = clean_row_phones(raw_numbers, rec["Country"], target_iso2)
         else:
-            kept = [digits_only(x) for x in raw_numbers if not is_blank(x)][:3]
+            kept = []
+            for piece in split_numbers(raw_numbers):
+                d = digits_only(piece)
+                if d and d not in kept:
+                    kept.append(d)
+            kept = kept[:3]
             outside_flag = False
         rec["Phone"] = kept[0] if len(kept) > 0 else ""
         rec["Phone 2"] = kept[1] if len(kept) > 1 else ""

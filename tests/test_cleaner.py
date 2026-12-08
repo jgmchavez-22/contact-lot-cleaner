@@ -104,5 +104,14 @@ class TestContactLotCleaner(unittest.TestCase):
         self.assertEqual(clc.detect_phone_columns(cols),
                          ["Phone", "Phone #", "Account Phone", "Mobile (Valid)", "Contact Number"])
 
+    def test_no_target_countries_splits_multi_number_cells(self):
+        df = pd.DataFrame({"Full Name": ["Ann Lee"],
+                           "Phone": ["+1 212 555 0100; +1 646 207 4500"],
+                           "Mobile": ["+1 212 555 0100"]})
+        row = clc.clean(df, [], []).iloc[0]
+        self.assertEqual(row["Phone"], "12125550100")
+        self.assertEqual(row["Phone 2"], "16462074500")
+        self.assertEqual(row["Phone3"], "")
+
 if __name__ == "__main__":
     unittest.main()
