@@ -98,5 +98,11 @@ class TestContactLotCleaner(unittest.TestCase):
         self.assertEqual(clc.detect_number_iso2("442079460958", "US", {"GB"}), ("442079460958", "GB"))
         self.assertEqual(clc.detect_number_iso2("+64 6 207 4500", "US", {"US"}), ("6462074500", "NZ"))
 
+    def test_detect_phone_columns_skips_non_phone_fields(self):
+        cols = ["Phone", "Phone #", "Account Phone", "Mobile (Valid)", "Contact Number",
+                "Number of Employees", "Contact Name", "Contact Title", "Contact ID", "Email"]
+        self.assertEqual(clc.detect_phone_columns(cols),
+                         ["Phone", "Phone #", "Account Phone", "Mobile (Valid)", "Contact Number"])
+
 if __name__ == "__main__":
     unittest.main()

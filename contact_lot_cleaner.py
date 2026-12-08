@@ -246,13 +246,19 @@ def find_col(columns, *keywords):
 # Phone handling (steps 3 & 4)
 # ----------------------------------------------------------------------------
 PHONE_COL_HINTS = ("phone", "mobile", "tel", "contact", "cell", "direct", "number", "hq", "fax")
+# Headers that match a hint but hold other data ("Number of Employees", "Contact Name", "Contact ID").
+PHONE_COL_EXCLUDES = ("email", "employee", "headcount", "staff", "size", "revenue", "turnover")
+# Matched at a word start so "Account Phone" (count) and "Mobile (Valid)" (id) stay phone columns.
+PHONE_COL_EXCLUDE_WORDS = re.compile(r"(?:^|[^a-z0-9])(?:count|name|title)|(?:^|[^a-z0-9])id(?:[^a-z0-9]|$)")
 
 
 def detect_phone_columns(columns):
     cols = []
     for c in columns:
         n = norm(c)
-        if any(h in n for h in PHONE_COL_HINTS) and "email" not in n:
+        if (any(h in n for h in PHONE_COL_HINTS)
+                and not any(ex in n for ex in PHONE_COL_EXCLUDES)
+                and not PHONE_COL_EXCLUDE_WORDS.search(n)):
             cols.append(c)
     return cols
 
