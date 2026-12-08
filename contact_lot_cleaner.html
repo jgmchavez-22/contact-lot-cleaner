@@ -337,6 +337,18 @@ function fixSciNotation(s){
   }
   return s;
 }
+// Rows are keyed by header, so a repeated header (two "Phone" columns) would overwrite the earlier
+// column's values. Rename repeats like pandas does in the CLI: "Phone", "Phone.1", … Blank headers
+// are left alone; those columns are not carried to the output.
+function uniqueHeaders(headers){
+  const all=new Set(headers), used=new Set();
+  return headers.map(h=>{
+    if(h==="" || !used.has(h)){ used.add(h); return h; }
+    let n=1, name;
+    do{ name=h+"."+(n++); }while(all.has(name)||used.has(name));
+    used.add(name); return name;
+  });
+}
 // SheetJS renders integers of 12+ digits in "General" format as e.g. "6.39159E+11", which keeps only
 // 6 significant digits — fixSciNotation cannot recover the rest. The cell still holds the exact value,
 // so use it as the display text for those cells before the sheet is converted to rows.
@@ -603,7 +615,7 @@ function readFile(file){
         if(arr.length){ json=arr; usedSheet=name; break; }
       }
       if(!json.length){ $("fileRow").innerHTML='<span class="err">✗ The file has no data rows.</span>'; return; }
-      RAW_COLS=json[0].map(h=>String(h).trim());
+      RAW_COLS=uniqueHeaders(json[0].map(h=>String(h).trim()));
       RAW_ROWS=json.slice(1).map(arr=>{ const o={}; RAW_COLS.forEach((c,i)=>o[c]=arr[i]!=null?arr[i]:""); return o; });
       $("fileRow").innerHTML='<span class="tag">✓ '+escapeHtml(file.name)+'</span> — '+RAW_ROWS.length+' rows, '+RAW_COLS.length+' columns'+(wb.SheetNames.length>1?' (sheet "'+escapeHtml(usedSheet)+'")':'')+'.';
       $("run").disabled=false;
