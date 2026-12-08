@@ -274,14 +274,15 @@ def detect_number_iso2(raw, row_country_iso2, target_iso2):
 
     if HAVE_PHONENUMBERS:
         candidates = []
-        if has_plus:
-            candidates.append("+" + digits)
-        else:
-            candidates.append("+" + digits)
-            regions = [row_country_iso2] + list(target_iso2)
+        if not has_plus:
+            # Try the row/target countries first: a national number such as US "646 207 4500"
+            # is also a valid +64 (NZ) number, so reading it as international first misfiles it.
+            # Numbers whose "+" was lost still resolve below once no national reading fits.
+            regions = [row_country_iso2] + sorted(target_iso2)
             for reg in regions:
                 if reg:
                     candidates.append((digits, reg))
+        candidates.append("+" + digits)
         for cand in candidates:
             try:
                 if isinstance(cand, tuple):
