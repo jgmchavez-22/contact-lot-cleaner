@@ -79,5 +79,39 @@ class TestContactLotCleaner(unittest.TestCase):
         self.assertEqual(bob["Last Name"], "Intern")
 
 
+    def test_domestic_number_without_plus_stays_in_row_country(self):
+        # A US number written without "+1" must not be read as +64 (NZ), +32 (BE) or +36 (HU).
+        for raw, expected in [("(646) 207-4500", "16462074500"),
+                              ("321 555 0100", "13215550100"),
+                              ("361 555 0100", "13615550100")]:
+            self.assertEqual(clc.detect_number_iso2(raw, "US", {"US"}), (expected, "US"), raw)
+        df = pd.DataFrame({"Full Name": ["Ann Lee"], "Company": ["Acme"],
+                           "Country": ["United States"], "Phone": ["(646) 207-4500"]})
+        row = clc.clean(df, ["United States"], []).iloc[0]
+        self.assertEqual(row["Phone"], "16462074500")
+        self.assertEqual(row["Country"], "United States")
+        self.assertEqual(row["Region"], "NA")
+        self.assertEqual(row["Result Code"], "New")
+
+    def test_international_number_without_plus_still_detected(self):
+        # Excel often drops the leading "+"; a full international number must still resolve.
+        self.assertEqual(clc.detect_number_iso2("442079460958", "US", {"GB"}), ("442079460958", "GB"))
+        self.assertEqual(clc.detect_number_iso2("+64 6 207 4500", "US", {"US"}), ("6462074500", "NZ"))
+
+    def test_detect_phone_columns_skips_non_phone_fields(self):
+        cols = ["Phone", "Phone #", "Account Phone", "Mobile (Valid)", "Contact Number",
+                "Number of Employees", "Contact Name", "Contact Title", "Contact ID", "Email"]
+        self.assertEqual(clc.detect_phone_columns(cols),
+                         ["Phone", "Phone #", "Account Phone", "Mobile (Valid)", "Contact Number"])
+
+    def test_no_target_countries_splits_multi_number_cells(self):
+        df = pd.DataFrame({"Full Name": ["Ann Lee"],
+                           "Phone": ["+1 212 555 0100; +1 646 207 4500"],
+                           "Mobile": ["+1 212 555 0100"]})
+        row = clc.clean(df, [], []).iloc[0]
+        self.assertEqual(row["Phone"], "12125550100")
+        self.assertEqual(row["Phone 2"], "16462074500")
+        self.assertEqual(row["Phone3"], "")
+
 if __name__ == "__main__":
     unittest.main()
